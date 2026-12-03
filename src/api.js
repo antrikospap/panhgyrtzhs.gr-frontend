@@ -1,5 +1,18 @@
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 
+/** Resolves an event's imgEvent (local /images/events/... path or https:// URL) for <img> rendering. */
+export function eventImageUrl(imgEvent) {
+  if (!imgEvent || typeof imgEvent !== 'string') return null;
+  if (/^\/images\/events\/[a-zA-Z0-9._-]+$/.test(imgEvent) && !imgEvent.includes('..')) {
+    return `${API_URL}${imgEvent}`;
+  }
+  try {
+    return new URL(imgEvent).protocol === 'https:' ? imgEvent : null;
+  } catch {
+    return null;
+  }
+}
+
 const MESSAGES = {
   UNAUTHORIZED: 'Χρειάζεται να συνδεθείς ξανά.',
   INVALID_CREDENTIALS: 'Λάθος email, όνομα χρήστη ή κωδικός.',

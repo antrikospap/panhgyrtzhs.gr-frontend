@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, eventImageUrl } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
-import { FlagStrip } from '../components/EventCard.jsx';
+import { EventBannerImage, FlagStrip } from '../components/EventCard.jsx';
 import Notice from '../components/Notice.jsx';
 import StarRating from '../components/StarRating.jsx';
 import { CATEGORIES, EVENT_STATUS, PAYMENT_METHODS, dateTime, isEventStarted, longDate, price } from '../format.js';
@@ -47,9 +47,12 @@ export default function EventPage() {
   const seatsLeft = Math.max(event.capacity - event.ticketsSold, 0);
   const soldShare = event.capacity > 0 ? Math.min(event.ticketsSold / event.capacity, 1) : 1;
 
+  const imgSrc = eventImageUrl(event.imgEvent);
+
   return (
     <article className="event">
       <div className={`event__banner cat--${event.category.toLowerCase()}`}>
+        <EventBannerImage key={imgSrc} src={imgSrc} alt={event.eventTitle} className="event__img" />
         <FlagStrip />
         <button type="button" className="event__back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
           <Icon name="arrowLeft" /> Πίσω στις εκδηλώσεις

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { HOME_BY_ROLE, useAuth, useLogout } from '../auth.jsx';
 import Icon from './Icon.jsx';
@@ -17,10 +18,30 @@ export function PublicLayout() {
   const { user } = useAuth();
   const logout = useLogout();
   const overHero = useLocation().pathname === '/';
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!overHero) {
+      setScrolled(false);
+      return undefined;
+    }
+    const onScroll = () => {
+      const hero = document.querySelector('.hero');
+      const overWhite = hero ? hero.getBoundingClientRect().bottom <= 180 : window.scrollY > 400;
+      setScrolled(overWhite);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [overHero]);
 
   return (
     <>
-      <header className={`site-header ${overHero ? 'site-header--over' : ''}`}>
+      <header className={`site-header ${overHero ? 'site-header--over' : ''} ${scrolled ? 'site-header--scrolled' : ''}`}>
         <div className="site-header__inner">
           <Logo />
           <nav className="site-header__nav" aria-label="Λογαριασμός">
