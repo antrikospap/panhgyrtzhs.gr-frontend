@@ -197,9 +197,15 @@ function EventActions({ event, user, mine, seatsLeft, onChange }) {
 
   return (
     <div className="stack">
-      {mine && <p className="buy__note">{MINE_LABEL[mine]}</p>}
+      {mine && (
+        <p className="buy__note">
+          {mine === 'RESERVED' && !paid
+            ? 'Έχεις κρατήσει θέσεις για αυτή τη δωρεάν εκδήλωση. Προστέθηκε και στα ενδιαφέροντά σου ώστε να μπορείς να τη βαθμολογήσεις μετά.'
+            : MINE_LABEL[mine]}
+        </p>
+      )}
 
-      {!purchased && (
+      {!purchased && (paid || !reserved) && (
         <label className="field">
           <span className="field__label">Θέσεις</span>
           <input
@@ -260,7 +266,7 @@ function EventActions({ event, user, mine, seatsLeft, onChange }) {
               type="button"
               className="btn btn--orange"
               disabled={Boolean(busy)}
-              onClick={() => run('reserve', () => api(`${base}/reservation`, { method: 'POST', body: { numberOfTickets: count } }), (d) => `Κράτησες ${d.numberOfTickets} ${d.numberOfTickets === 1 ? 'θέση' : 'θέσεις'}. Πλήρωσε έως ${dateTime(d.expiresAt)}, αλλιώς η κράτηση λήγει.`)}
+              onClick={() => run('reserve', () => api(`${base}/reservation`, { method: 'POST', body: { numberOfTickets: count } }), (d) => (paid ? `Κράτησες ${d.numberOfTickets} ${d.numberOfTickets === 1 ? 'θέση' : 'θέσεις'}. Πλήρωσε έως ${dateTime(d.expiresAt)}, αλλιώς η κράτηση λήγει.` : `Κράτησες ${d.numberOfTickets} ${d.numberOfTickets === 1 ? 'θέση' : 'θέσεις'} για τη δωρεάν εκδήλωση.`))}
             >
               {busy === 'reserve' ? 'Κρατιέται…' : 'Ναι, κράτηση'}
             </button>

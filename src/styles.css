@@ -719,27 +719,28 @@ input[type='range'] {
 }
 
 .searchbar--band .searchbar__row {
-  box-shadow: none;
-  background: rgb(255 255 255 / 0.1);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  background: #fff;
   border: 1px solid rgb(255 255 255 / 0.25);
 }
 
 .searchbar--band .searchbar__field {
-  color: rgb(255 255 255 / 0.85);
+  color: var(--ink-soft);
 }
 
 .searchbar--band .searchbar__field input,
 .searchbar--band .searchbar__field select {
-  color: #fff;
-  color-scheme: dark;
+  color: var(--ink);
+  color-scheme: light;
 }
 
 .searchbar--band .searchbar__field select option {
+  background: #fff;
   color: var(--ink);
 }
 
 .searchbar--band .searchbar__field--place {
-  border-left-color: rgb(255 255 255 / 0.25);
+  border-left-color: var(--line);
 }
 
 .searchbar--band {
@@ -2379,7 +2380,7 @@ input[type='range'] {
     border-top: 1px solid var(--line);
   }
   .searchbar--band .searchbar__field--place {
-    border-top-color: rgb(255 255 255 / 0.25);
+    border-top-color: var(--line);
   }
   .hero__content {
     padding-top: 6rem;

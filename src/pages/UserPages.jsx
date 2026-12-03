@@ -33,15 +33,20 @@ export function MyEventsPage() {
   const [suggested, setSuggested] = useState([]);
   const [result, setResult] = useState('');
 
+  const loadSuggested = useCallback(
+    () => api(`/users/${user.id}/recommendations/events`).then(setSuggested).catch(() => setSuggested([])),
+    [user.id],
+  );
+
   useEffect(() => {
-    api(`/users/${user.id}/recommendations/events`).then(setSuggested).catch(() => setSuggested([]));
-  }, [user.id]);
+    loadSuggested();
+  }, [loadSuggested]);
 
   async function removeInterest(event) {
     setResult('');
     try {
       await api(`/users/${user.id}/events/${event.eventID}`, { method: 'PUT', body: { interest: false } });
-      await reload();
+      await Promise.all([reload(), loadSuggested()]);
     } catch (err) {
       setResult(err.message);
     }

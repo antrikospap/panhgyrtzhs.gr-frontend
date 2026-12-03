@@ -271,10 +271,16 @@ function useLinkRequest(path) {
   return state;
 }
 
-/** The `token` query parameter of the link, or '' when it is missing. */
+/** Reads the `token` query parameter once and removes it from the address bar/history. */
 function useLinkToken() {
   const [params] = useSearchParams();
-  return params.get('token')?.trim() ?? '';
+  const [token] = useState(() => params.get('token')?.trim() ?? '');
+  useEffect(() => {
+    if (token && window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [token]);
+  return token;
 }
 
 /**

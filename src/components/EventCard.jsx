@@ -47,7 +47,7 @@ export default function EventCard({ event, badge, footer, to }) {
             <span className="pill pill--dark">{CATEGORIES[event.category] ?? event.category}</span>
             {badge}
           </div>
-          <p className="card__when">{countdown(event.date)}</p>
+          <p className="card__when">{countdown(event.date, event.time)}</p>
         </div>
         <div className="card__body">
           <h3 className="card__title">{event.eventTitle}</h3>

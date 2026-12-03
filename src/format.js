@@ -127,7 +127,8 @@ export function ipLabel(ip) {
   return LOOPBACK.has(ip) ? `${ip} (αυτός ο υπολογιστής)` : ip;
 }
 
-export function countdown(iso) {
+export function countdown(iso, time) {
+  if (time && isEventStarted(iso, time)) return 'Πέρασε';
   const days = daysUntil(iso);
   if (days < 0) return 'Πέρασε';
   if (days === 0) return 'Σήμερα';

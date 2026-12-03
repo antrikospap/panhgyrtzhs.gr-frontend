@@ -124,7 +124,7 @@ export function EventFields({ idPrefix, form, update, minDate }) {
       </label>
       <label className="field">
         <span className="field__label">Τοποθεσία *</span>
-        <input id={id('location')} required maxLength={150} value={form.location} onChange={update('location')} placeholder="Π.χ. Πλατεία Αριστοτέλους" />
+        <input id={id('location')} required maxLength={100} value={form.location} onChange={update('location')} placeholder="Π.χ. Πλατεία Αριστοτέλους" />
       </label>
       <label className="field">
         <span className="field__label">Περιοχή *</span>
@@ -151,8 +151,8 @@ export function EventFields({ idPrefix, form, update, minDate }) {
         <input id={id('capacity')} type="number" required min="1" step="1" value={form.capacity} onChange={update('capacity')} />
       </label>
       <label className="field form-card__full">
-        <span className="field__label">Εικόνα (σύνδεσμος https://) *</span>
-        <input id={id('image')} type="url" required pattern="https://.*" value={form.imgEvent} onChange={update('imgEvent')} placeholder="https://…" />
+        <span className="field__label">Εικόνα (σύνδεσμος https:// ή /images/events/...) *</span>
+        <input id={id('image')} type="text" required pattern="(https://.*|/images/events/[A-Za-z0-9._-]+)" value={form.imgEvent} onChange={update('imgEvent')} placeholder="https://… ή /images/events/101.jpg" />
       </label>
       <label className="field form-card__full">
         <span className="field__label">Περιγραφή</span>
