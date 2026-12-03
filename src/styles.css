@@ -958,6 +958,10 @@ input[type='range'] {
   pointer-events: none;
 }
 
+.event__img__scrim {
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.14) 0%, transparent 45%, rgb(0 0 0 / 0.58) 100%);
+}
+
 .flag-strip {
   position: relative;
   z-index: 2;
@@ -1146,16 +1150,20 @@ input[type='range'] {
 /* Event page */
 .event__banner {
   position: relative;
-  height: 15rem;
+  height: clamp(22rem, 48vh, 30rem);
   overflow: hidden;
   background: linear-gradient(155deg, var(--c1), var(--c2));
   color: #fff;
 }
 
+.event__banner:has(.event__img) .flag-strip {
+  display: none;
+}
+
 .event__back {
   position: absolute;
   left: max(1rem, env(safe-area-inset-left, 0px));
-  top: 2.2rem;
+  top: 1.4rem;
   z-index: 2;
   display: inline-flex;
   align-items: center;
@@ -1172,7 +1180,7 @@ input[type='range'] {
 .event__tags {
   position: absolute;
   left: max(1rem, env(safe-area-inset-left, 0px));
-  bottom: 1.1rem;
+  bottom: 1.4rem;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;

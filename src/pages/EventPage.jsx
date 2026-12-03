@@ -48,6 +48,7 @@ export default function EventPage() {
   const soldShare = event.capacity > 0 ? Math.min(event.ticketsSold / event.capacity, 1) : 1;
 
   const imgSrc = eventImageUrl(event.imgEvent);
+  const started = isEventStarted(event.date, event.time);
 
   return (
     <article className="event">
@@ -60,7 +61,7 @@ export default function EventPage() {
         <div className="event__tags">
           {event.status !== 'APPROVED' && <span className="pill pill--orange">{EVENT_STATUS[event.status]}</span>}
           <span className="pill pill--dark">{CATEGORIES[event.category]}</span>
-          {event.price === 0 && <span className="pill pill--dark">Δωρεάν</span>}
+          {!started && event.price === 0 && <span className="pill pill--dark">Δωρεάν</span>}
         </div>
       </div>
 
@@ -96,8 +97,17 @@ export default function EventPage() {
 
         <aside className="buy">
           <div className="buy__head">
-            <span>Τιμή εισιτηρίου</span>
-            <strong>{price(event.price)}</strong>
+            {started ? (
+              <>
+                <span>Κατάσταση</span>
+                <strong>Ολοκληρώθηκε</strong>
+              </>
+            ) : (
+              <>
+                <span>Τιμή εισιτηρίου</span>
+                <strong>{price(event.price)}</strong>
+              </>
+            )}
           </div>
           <div className="buy__body">
             <EventActions event={event} user={user} mine={mine} seatsLeft={seatsLeft} onChange={load} />
