@@ -48,6 +48,14 @@ function Decision({ busy, onApprove, onReject, approveLabel = 'Έγκριση', 
   );
 }
 
+function isSafeHttpsUrl(raw) {
+  try {
+    return new URL(raw).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function AdminRequests() {
   const [requests, setRequests] = useState(null);
   const [docs, setDocs] = useState({});
@@ -121,7 +129,13 @@ export function AdminRequests() {
             {docs[request.id] && (
               <ul className="a-docs">
                 {docs[request.id].map((doc) => (
-                  <li key={doc.id}><a href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a></li>
+                  <li key={doc.id}>
+                    {isSafeHttpsUrl(doc.url) ? (
+                      <a href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a>
+                    ) : (
+                      <span>{doc.name}</span>
+                    )}
+                  </li>
                 ))}
               </ul>
             )}

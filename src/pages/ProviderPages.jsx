@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -8,13 +8,19 @@ import { CATEGORIES, PAYMENT_METHODS, REGIONS, price, todayIso } from '../format
 
 const PERKS = ['Απεριόριστη δημοσίευση εκδηλώσεων', 'Πρόσβαση στον Πίνακα Ελέγχου', 'Άμεση υποστήριξη'];
 
-/** Subscription card. The API has no way to read the current state, so it is learned from the answers. */
+/** Subscription card: loads the current state from GET /providers/:providerid/subscription. */
 export function ProviderDashboard() {
   const { user } = useAuth();
   const [active, setActive] = useState(null);
   const [method, setMethod] = useState('CARD');
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState({ kind: '', text: '' });
+
+  useEffect(() => {
+    api(`/providers/${user.id}/subscription`)
+      .then((sub) => setActive(Boolean(sub?.isActive)))
+      .catch(() => {});
+  }, [user.id]);
 
   async function start() {
     setBusy('start');
@@ -96,6 +102,66 @@ export function ProviderDashboard() {
   );
 }
 
+/**
+ * The EventInput fields, shared by the new-event form and the edit form (inside a .form-card grid).
+ * Limits mirror the backend (EventRules in config/constants.js). Prices accept cents (e.g. 9.99).
+ */
+export function EventFields({ idPrefix, form, update, minDate }) {
+  const id = (name) => `${idPrefix}-${name}`;
+  return (
+    <>
+      <label className="field form-card__full">
+        <span className="field__label">Τίτλος Εκδήλωσης *</span>
+        <input id={id('title')} required maxLength={150} value={form.eventTitle} onChange={update('eventTitle')} placeholder="Π.χ. Πανηγύρι Αγίου Ιωάννη" />
+      </label>
+      <label className="field">
+        <span className="field__label">Ημερομηνία *</span>
+        <input id={id('date')} type="date" required min={minDate} value={form.date} onChange={update('date')} />
+      </label>
+      <label className="field">
+        <span className="field__label">Ώρα *</span>
+        <input id={id('time')} type="time" required value={form.time} onChange={update('time')} />
+      </label>
+      <label className="field">
+        <span className="field__label">Τοποθεσία *</span>
+        <input id={id('location')} required maxLength={150} value={form.location} onChange={update('location')} placeholder="Π.χ. Πλατεία Αριστοτέλους" />
+      </label>
+      <label className="field">
+        <span className="field__label">Περιοχή *</span>
+        <input id={id('region')} list={id('regions')} required maxLength={100} value={form.region} onChange={update('region')} placeholder="Επιλέξτε περιοχή" />
+        <datalist id={id('regions')}>
+          {REGIONS.map((region) => <option key={region} value={region} />)}
+        </datalist>
+      </label>
+      <label className="field">
+        <span className="field__label">Κατηγορία *</span>
+        <select id={id('category')} required value={form.category} onChange={update('category')}>
+          <option value="" disabled>Επιλέξτε κατηγορία</option>
+          {Object.entries(CATEGORIES).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field__label">Τιμή (€) *</span>
+        <input id={id('price')} type="number" required min="0" step="0.01" value={form.price} onChange={update('price')} placeholder="0 για δωρεάν" />
+      </label>
+      <label className="field">
+        <span className="field__label">Θέσεις *</span>
+        <input id={id('capacity')} type="number" required min="1" step="1" value={form.capacity} onChange={update('capacity')} />
+      </label>
+      <label className="field form-card__full">
+        <span className="field__label">Εικόνα (σύνδεσμος https://) *</span>
+        <input id={id('image')} type="url" required pattern="https://.*" value={form.imgEvent} onChange={update('imgEvent')} placeholder="https://…" />
+      </label>
+      <label className="field form-card__full">
+        <span className="field__label">Περιγραφή</span>
+        <textarea id={id('description')} rows={4} maxLength={2000} value={form.description} onChange={update('description')} placeholder="Περιγράψτε την εκδήλωση σας…" />
+      </label>
+    </>
+  );
+}
+
 const EMPTY = {
   eventTitle: '',
   date: '',
@@ -141,54 +207,7 @@ export function ProviderNewEvent() {
       <p className="lede">Συμπλήρωσε τη φόρμα για να δημοσιεύσεις μια νέα εκδήλωση. Θα εμφανιστεί αφού την εγκρίνει διαχειριστής.</p>
 
       <form className="form-card" onSubmit={submit}>
-        <label className="field form-card__full">
-          <span className="field__label">Τίτλος Εκδήλωσης *</span>
-          <input id="ev-title" required maxLength={150} value={form.eventTitle} onChange={update('eventTitle')} placeholder="Π.χ. Πανηγύρι Αγίου Ιωάννη" />
-        </label>
-        <label className="field">
-          <span className="field__label">Ημερομηνία *</span>
-          <input id="ev-date" type="date" required min={todayIso()} value={form.date} onChange={update('date')} />
-        </label>
-        <label className="field">
-          <span className="field__label">Ώρα *</span>
-          <input id="ev-time" type="time" required value={form.time} onChange={update('time')} />
-        </label>
-        <label className="field">
-          <span className="field__label">Τοποθεσία *</span>
-          <input id="ev-location" required maxLength={150} value={form.location} onChange={update('location')} placeholder="Π.χ. Πλατεία Αριστοτέλους" />
-        </label>
-        <label className="field">
-          <span className="field__label">Περιοχή *</span>
-          <input id="ev-region" list="regions-list" required maxLength={100} value={form.region} onChange={update('region')} placeholder="Επιλέξτε περιοχή" />
-          <datalist id="regions-list">
-            {REGIONS.map((region) => <option key={region} value={region} />)}
-          </datalist>
-        </label>
-        <label className="field">
-          <span className="field__label">Κατηγορία *</span>
-          <select id="ev-category" required value={form.category} onChange={update('category')}>
-            <option value="" disabled>Επιλέξτε κατηγορία</option>
-            {Object.entries(CATEGORIES).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="field__label">Τιμή (€) *</span>
-          <input id="ev-price" type="number" required min="0" step="0.5" value={form.price} onChange={update('price')} placeholder="0 για δωρεάν" />
-        </label>
-        <label className="field">
-          <span className="field__label">Θέσεις *</span>
-          <input id="ev-capacity" type="number" required min="1" step="1" value={form.capacity} onChange={update('capacity')} />
-        </label>
-        <label className="field form-card__full">
-          <span className="field__label">Εικόνα (σύνδεσμος https://) *</span>
-          <input id="ev-image" type="url" required pattern="https://.*" value={form.imgEvent} onChange={update('imgEvent')} placeholder="https://…" />
-        </label>
-        <label className="field form-card__full">
-          <span className="field__label">Περιγραφή</span>
-          <textarea id="ev-description" rows={4} maxLength={2000} value={form.description} onChange={update('description')} placeholder="Περιγράψτε την εκδήλωση σας…" />
-        </label>
+        <EventFields idPrefix="ev" form={form} update={update} minDate={todayIso()} />
         <div className="form-card__full stack">
           <Notice kind={result.kind}>{result.text}</Notice>
           <div className="confirm__row">

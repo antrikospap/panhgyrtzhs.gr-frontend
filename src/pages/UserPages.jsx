@@ -6,7 +6,7 @@ import EventCard from '../components/EventCard.jsx';
 import Icon from '../components/Icon.jsx';
 import Notice from '../components/Notice.jsx';
 import StarRating from '../components/StarRating.jsx';
-import { isPast, longDate } from '../format.js';
+import { isEventStarted, longDate } from '../format.js';
 
 const GROUPS = [
   { status: 'PURCHASED', title: 'Έχεις εισιτήρια' },
@@ -47,7 +47,7 @@ export function MyEventsPage() {
     }
   }
 
-  const upcoming = (mine ?? []).filter((e) => !isPast(e.date));
+  const upcoming = (mine ?? []).filter((e) => !isEventStarted(e.date, e.time));
 
   return (
     <>
@@ -108,7 +108,7 @@ export function PastEventsPage() {
   const [busyId, setBusyId] = useState(null);
   const [result, setResult] = useState({ kind: '', text: '' });
 
-  const past = (mine ?? []).filter((e) => isPast(e.date));
+  const past = (mine ?? []).filter((e) => isEventStarted(e.date, e.time));
 
   async function rate(event, rating) {
     setBusyId(event.eventID);
@@ -137,15 +137,22 @@ export function PastEventsPage() {
         </div>
       )}
       <ul className="rated-list">
-        {past.map((event) => (
-          <li key={event.eventID} className="rated">
-            <div className="rated__info">
-              <Link to={`/events/${event.eventID}`} className="rated__title">{event.eventTitle}</Link>
-              <p className="muted small">{longDate(event.date)} · {event.location}, {event.region}</p>
-            </div>
-            <StarRating value={given[event.eventID] ?? 0} disabled={busyId === event.eventID} onRate={(n) => rate(event, n)} />
-          </li>
-        ))}
+        {past.map((event) => {
+          const canRate = event.myEventStatus === 'PURCHASED' || (event.myEventStatus === 'INTERESTED' && event.price === 0);
+          return (
+            <li key={event.eventID} className="rated">
+              <div className="rated__info">
+                <Link to={`/events/${event.eventID}`} className="rated__title">{event.eventTitle}</Link>
+                <p className="muted small">{longDate(event.date)} · {event.location}, {event.region}</p>
+              </div>
+              {canRate ? (
+                <StarRating value={given[event.eventID] ?? 0} disabled={busyId === event.eventID} onRate={(n) => rate(event, n)} />
+              ) : (
+                <span className="muted small">Απαιτείται αγορά εισιτηρίου για βαθμολογία</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </>
   );
