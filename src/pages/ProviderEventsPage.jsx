@@ -5,7 +5,7 @@ import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
 import Notice from '../components/Notice.jsx';
 import { EVENT_STATUS, dateTime, longDate, price } from '../format.js';
-import { EventFields } from './ProviderPages.jsx';
+import { EventFields, uploadProviderEventImage, validateEventImageFile } from './ProviderPages.jsx';
 
 /** Same limit as the backend (DeletionRequestRules.REASON_MAX_LENGTH). */
 const REASON_MAX = 1000;
@@ -129,6 +129,7 @@ export default function ProviderEventsPage() {
             <ProviderEventItem
               key={event.eventID}
               event={event}
+              providerId={user.id}
               base={base}
               open={open?.id === event.eventID ? open.kind : null}
               setOpen={(kind) => setOpen(kind ? { kind, id: event.eventID } : null)}
@@ -165,8 +166,10 @@ export default function ProviderEventsPage() {
   );
 }
 
-function ProviderEventItem({ event, base, open, setOpen, busy, run, pendingRequest, lastRejected }) {
+function ProviderEventItem({ event, providerId, base, open, setOpen, busy, run, pendingRequest, lastRejected }) {
   const [form, setForm] = useState(() => toForm(event));
+  const [imageFile, setImageFile] = useState(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [reason, setReason] = useState('');
   const [localError, setLocalError] = useState('');
   const update = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -174,21 +177,56 @@ function ProviderEventItem({ event, base, open, setOpen, busy, run, pendingReque
 
   function openPanel(kind) {
     setLocalError('');
-    if (kind === 'edit') setForm(toForm(event)); // Always start from the saved version.
+    if (kind === 'edit') {
+      setForm(toForm(event)); // Always start from the saved version.
+      setImageFile(null);
+      setFileInputKey((k) => k + 1);
+    }
     if (kind === 'request') setReason('');
     setOpen(kind);
   }
 
+  function handleImageFileChange(e) {
+    const file = e.target.files?.[0] ?? null;
+    const error = validateEventImageFile(file);
+    if (error) {
+      setImageFile(null);
+      setFileInputKey((k) => k + 1);
+      setLocalError(error);
+      return;
+    }
+    setLocalError('');
+    setImageFile(file);
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    setFileInputKey((k) => k + 1);
+    setForm((prev) => ({ ...prev, imgEvent: '' }));
+  }
+
   function save(e) {
     e.preventDefault();
+    const imageError = validateEventImageFile(imageFile);
+    if (imageError) {
+      setLocalError(imageError);
+      return;
+    }
     const body = changedFields(event, form);
-    if (Object.keys(body).length === 0) {
+    if (!imageFile && Object.keys(body).length === 0) {
       setLocalError('Δεν άλλαξες κάτι.');
       return;
     }
     setLocalError('');
     run(
-      () => api(eventPath, { method: 'PUT', body }),
+      async () => {
+        if (imageFile) {
+          body.imgEvent = await uploadProviderEventImage(providerId, imageFile);
+        } else if ('imgEvent' in body) {
+          body.imgEvent = body.imgEvent.trim();
+        }
+        return api(eventPath, { method: 'PUT', body });
+      },
       (saved) => `Οι αλλαγές στο «${saved.eventTitle}» αποθηκεύτηκαν. Η εκδήλωση περιμένει ξανά έγκριση.`,
     );
   }
@@ -283,7 +321,15 @@ function ProviderEventItem({ event, base, open, setOpen, busy, run, pendingReque
 
       {open === 'edit' && (
         <form className="form-card pevent__panel" onSubmit={save}>
-          <EventFields idPrefix={`edit-${event.eventID}`} form={form} update={update} />
+          <EventFields
+            idPrefix={`edit-${event.eventID}`}
+            form={form}
+            update={update}
+            imageFile={imageFile}
+            onImageFileChange={handleImageFileChange}
+            onClearImage={clearImage}
+            fileInputKey={fileInputKey}
+          />
           <div className="form-card__full stack">
             <p className="muted small">Μετά την αποθήκευση η εκδήλωση περιμένει ξανά έγκριση από διαχειριστή.</p>
             <Notice kind="error">{localError}</Notice>

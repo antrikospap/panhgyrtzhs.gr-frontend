@@ -19,10 +19,21 @@ function Flash({ flash }) {
 }
 
 /** Approve/reject with an inline note field (no modal). A note is required when rejecting. */
-function Decision({ busy, onApprove, onReject, approveLabel = 'Έγκριση', rejectLabel = 'Απόρριψη', noteRequired = true }) {
+function Decision({ busy, onApprove, onReject, approveLabel = 'Έγκριση', rejectLabel = 'Απόρριψη', noteRequired = true, showNote = true }) {
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
   if (rejecting) {
+    if (!showNote) {
+      return (
+        <div className="a-row">
+          <span>Σίγουρα απόρριψη;</span>
+          <button type="button" className="a-btn a-btn--red" disabled={busy} onClick={() => onReject('')}>
+            Επιβεβαίωση απόρριψης
+          </button>
+          <button type="button" className="a-btn" onClick={() => setRejecting(false)}>Πίσω</button>
+        </div>
+      );
+    }
     return (
       <div className="a-decision">
         <label className="a-field">
@@ -202,7 +213,7 @@ export function AdminEvents() {
             </div>
             <Decision
               busy={busyKey === `e${event.eventID}`}
-              noteRequired={false}
+              showNote={false}
               onApprove={() => run(`e${event.eventID}`, () => api(`/events/${event.eventID}/status`, { method: 'PUT', body: { status: 'APPROVED' } }), `Το «${event.eventTitle}» εγκρίθηκε και φαίνεται πλέον στην αναζήτηση.`)}
               onReject={() => run(`e${event.eventID}`, () => api(`/events/${event.eventID}/status`, { method: 'PUT', body: { status: 'REJECTED' } }), `Το «${event.eventTitle}» απορρίφθηκε.`)}
             />

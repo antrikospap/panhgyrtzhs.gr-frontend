@@ -2430,3 +2430,45 @@ input[type='range'] {
     transition: none;
   }
 }
+
+/* Optional event image upload & preview */
+.image-upload {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px dashed #cfc0ae;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.image-upload input[type='file'] {
+  min-height: 0;
+  padding: 0.4rem;
+  border: 0;
+  background: transparent;
+}
+
+.image-upload__preview {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.image-upload__img {
+  width: 120px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #ddd0bf;
+}
+
+.image-upload__meta {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.image-upload__or {
+  display: block;
+}
