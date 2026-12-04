@@ -152,7 +152,7 @@ export function EventFields({ idPrefix, form, update, minDate }) {
       </label>
       <label className="field form-card__full">
         <span className="field__label">Εικόνα (σύνδεσμος https:// ή /images/events/...) *</span>
-        <input id={id('image')} type="text" required pattern="(https://.*|/images/events/[A-Za-z0-9._-]+)" value={form.imgEvent} onChange={update('imgEvent')} placeholder="https://… ή /images/events/101.jpg" />
+        <input id={id('image')} type="text" required pattern="(https://.*|/images/events/[A-Za-z0-9._\-]+)" value={form.imgEvent} onChange={update('imgEvent')} placeholder="https://… ή /images/events/101.jpg" />
       </label>
       <label className="field form-card__full">
         <span className="field__label">Περιγραφή</span>
