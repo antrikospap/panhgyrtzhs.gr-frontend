@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { REGIONS } from '../format.js';
 
-/** Date + location search. The date is required by the backend, so a missing date is explained inline. */
+/** Location + optional date search. When date is omitted, returns all upcoming approved events in that location. */
 export default function SearchBar({ initialDate = '', initialLocation = '', variant = 'hero' }) {
   const navigate = useNavigate();
   const [date, setDate] = useState(initialDate);
@@ -12,15 +12,13 @@ export default function SearchBar({ initialDate = '', initialLocation = '', vari
 
   function submit(e) {
     e.preventDefault();
-    if (!date) {
-      setError('Διάλεξε πρώτα ημερομηνία για να δεις τι γίνεται εκείνη τη μέρα.');
-      return;
-    }
     if (!location) {
       setError('Διάλεξε τοποθεσία για να ψάξουμε εκεί.');
       return;
     }
-    navigate(`/events?${new URLSearchParams({ date, location })}`);
+    const query = new URLSearchParams({ location });
+    if (date) query.set('date', date);
+    navigate(`/events?${query}`);
   }
 
   return (
@@ -37,7 +35,7 @@ export default function SearchBar({ initialDate = '', initialLocation = '', vari
               setDate(e.target.value);
               setError('');
             }}
-            aria-invalid={Boolean(error)}
+            aria-label="Ημερομηνία (προαιρετικά)"
           />
         </label>
         <label className="searchbar__field searchbar__field--place">

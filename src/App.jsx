@@ -5,10 +5,20 @@ import RequireRole from './components/RequireRole.jsx';
 import HomePage from './pages/HomePage.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import EventPage from './pages/EventPage.jsx';
-import { BecomeProviderPage, ForgotPage, LoginPage, SignupPage } from './pages/AuthPages.jsx';
+import {
+  BecomeProviderPage,
+  EmailChangePage,
+  ForgotPage,
+  LoginPage,
+  ResetPasswordPage,
+  SignupPage,
+  VerifyEmailPage,
+} from './pages/AuthPages.jsx';
 import { MyEventsPage, PastEventsPage } from './pages/UserPages.jsx';
 import { ProviderDashboard, ProviderNewEvent } from './pages/ProviderPages.jsx';
 import { AdminEvents, AdminRequests, AdminUsers } from './pages/AdminPages.jsx';
+import AccountPage from './pages/AccountPage.jsx';
+import ProviderEventsPage from './pages/ProviderEventsPage.jsx';
 
 function NotFound() {
   return (
@@ -49,23 +59,31 @@ function AppRoutes() {
         <Route path="signup" element={<SignupPage />} />
         <Route path="forgot" element={<ForgotPage />} />
         <Route path="become-provider" element={<BecomeProviderPage />} />
+        {/* Opened from the email links (backend FRONTEND_URL): they read ?token= and call the API. */}
+        <Route path="verify-email" element={<VerifyEmailPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="email-change" element={<EmailChangePage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
       <Route element={<RequireRole role="USER"><UserLayout /></RequireRole>}>
         <Route path="my-events" element={<MyEventsPage />} />
         <Route path="my-events/past" element={<PastEventsPage />} />
+        <Route path="account" element={<AccountPage />} />
       </Route>
 
       <Route element={<RequireRole role="PROVIDER"><ProviderLayout /></RequireRole>}>
         <Route path="provider" element={<ProviderDashboard />} />
         <Route path="provider/new-event" element={<ProviderNewEvent />} />
+        <Route path="provider/events" element={<ProviderEventsPage />} />
+        <Route path="provider/account" element={<AccountPage />} />
       </Route>
 
       <Route element={<RequireRole role="ADMIN"><AdminLayout /></RequireRole>}>
         <Route path="admin" element={<AdminRequests />} />
         <Route path="admin/events" element={<AdminEvents />} />
         <Route path="admin/users" element={<AdminUsers />} />
+        <Route path="admin/account" element={<AccountPage theme="admin" />} />
       </Route>
     </Routes>
   );

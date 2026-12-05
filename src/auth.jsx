@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, ApiError, setSessionExpiredHandler } from './api.js';
 
 const STORAGE_KEY = 'panhgyrtzhs.user';
@@ -7,9 +8,22 @@ const AuthContext = createContext(null);
 /** Where each role lands after logging in. */
 export const HOME_BY_ROLE = { USER: '/my-events', PROVIDER: '/provider', ADMIN: '/admin' };
 
+const VALID_ROLES = new Set(['USER', 'PROVIDER', 'ADMIN']);
+
 function readStoredUser() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      (typeof parsed.id === 'number' || typeof parsed.id === 'string') &&
+      typeof parsed.username === 'string' &&
+      VALID_ROLES.has(parsed.role)
+    ) {
+      return parsed;
+    }
+    localStorage.removeItem(STORAGE_KEY);
+    return null;
   } catch {
     return null;
   }
@@ -56,10 +70,35 @@ export function AuthProvider({ children }) {
     }
   }, [save]);
 
-  const value = useMemo(() => ({ user, login, logout }), [user, login, logout]);
+  /** Forgets the user locally when the backend already ended the session (e.g. after deleting the account). */
+  const forgetUser = useCallback(() => save(null), [save]);
+
+  /** Updates fields of the stored user after the backend changed them (e.g. a new username). */
+  const updateUser = useCallback(
+    (changes) => {
+      if (user) save({ ...user, ...changes });
+    },
+    [user, save],
+  );
+
+  const value = useMemo(
+    () => ({ user, login, logout, forgetUser, updateUser }),
+    [user, login, logout, forgetUser, updateUser],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
   return useContext(AuthContext);
+}
+
+/** Logs this device out and goes to the home page. */
+export function useLogout() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  return async () => {
+    // Leave first: on a protected page, clearing the user would bounce to the login form.
+    navigate('/');
+    await logout().catch(() => {});
+  };
 }

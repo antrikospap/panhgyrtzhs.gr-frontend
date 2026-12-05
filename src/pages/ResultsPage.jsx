@@ -18,7 +18,7 @@ export default function ResultsPage() {
   const [maxPrice, setMaxPrice] = useState(null);
 
   useEffect(() => {
-    if (!date || !location) {
+    if (!location) {
       setResults(null);
       return undefined;
     }
@@ -27,7 +27,7 @@ export default function ResultsPage() {
     setError('');
     setCategories([]);
     setMaxPrice(null);
-    api('/events', { query: { date, location } })
+    api('/events', { query: date ? { date, location } : { location } })
       .then((data) => !cancelled && setResults(data))
       .catch((err) => !cancelled && setError(err.message));
     return () => {
@@ -53,7 +53,9 @@ export default function ResultsPage() {
   }
 
   function pickRegion(region) {
-    navigate(`/events?${new URLSearchParams({ date, location: region })}`);
+    const query = new URLSearchParams({ location: region });
+    if (date) query.set('date', date);
+    navigate(`/events?${query}`);
   }
 
   return (
@@ -118,19 +120,19 @@ export default function ResultsPage() {
 
         <section className="results__main" aria-live="polite">
           <Notice kind="error">{error}</Notice>
-          {(!date || !location) && !error && (
+          {!location && !error && (
             <div className="empty-state">
-              <h2 className="heading">Διάλεξε μέρα και τοποθεσία</h2>
-              <p className="muted">Ψάξε τι γίνεται όποια μέρα θες, στην περιοχή που σε ενδιαφέρει.</p>
+              <h2 className="heading">Διάλεξε τοποθεσία</h2>
+              <p className="muted">Ψάξε όλες τις επερχόμενες εκδηλώσεις στην περιοχή που σε ενδιαφέρει (ή διάλεξε και ημερομηνία).</p>
             </div>
           )}
-          {date && location && !results && !error && <p className="muted" role="status">Ψάχνουμε…</p>}
+          {location && !results && !error && <p className="muted" role="status">Ψάχνουμε…</p>}
 
           {results && (
             <>
               <p className="results__count">
                 {visible.length === 1 ? '1 εκδήλωση βρέθηκε' : `${visible.length} εκδηλώσεις βρέθηκαν`}
-                <span className="muted"> · {longDate(date)}, {location}</span>
+                <span className="muted"> · {date ? `${longDate(date)}, ` : 'Επερχόμενες εκδηλώσεις · '}{location}</span>
               </p>
               {visible.length > 0 ? (
                 <div className="grid">
@@ -142,7 +144,9 @@ export default function ResultsPage() {
                   <p className="muted">
                     {results.length > 0
                       ? 'Κανένα δεν ταιριάζει με τα φίλτρα σου. Δοκίμασε να τα χαλαρώσεις.'
-                      : 'Δεν γίνεται κάτι αυτή τη μέρα και σε αυτή την περιοχή. Δοκίμασε άλλη μέρα ή άλλη περιοχή.'}
+                      : date
+                        ? 'Δεν γίνεται κάτι αυτή τη μέρα και σε αυτή την περιοχή. Δοκίμασε άλλη μέρα ή άλλη περιοχή.'
+                        : 'Δεν υπάρχουν επερχόμενες εκδηλώσεις σε αυτή την περιοχή.'}
                   </p>
                   <Link to="/" className="btn btn--outline">Δες τα προτεινόμενα</Link>
                 </div>
