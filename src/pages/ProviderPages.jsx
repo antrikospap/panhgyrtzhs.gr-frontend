@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, eventImageUrl } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
 import Notice from '../components/Notice.jsx';
@@ -12,14 +12,25 @@ const PERKS = ['Απεριόριστη δημοσίευση εκδηλώσεων
 export function ProviderDashboard() {
   const { user } = useAuth();
   const [active, setActive] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [method, setMethod] = useState('CARD');
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState({ kind: '', text: '' });
 
   useEffect(() => {
+    let cancelled = false;
+    setActive(null);
+    setLoadError('');
     api(`/providers/${user.id}/subscription`)
-      .then((sub) => setActive(Boolean(sub?.isActive)))
-      .catch(() => {});
+      .then((sub) => {
+        if (!cancelled) setActive(Boolean(sub?.isActive));
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user.id]);
 
   async function start() {
@@ -61,7 +72,11 @@ export function ProviderDashboard() {
       <p className="gate__kicker">Πύλη διοργανωτή</p>
       <h1 className="gate__title">Καλώς ορίσατε, {user.username}!</h1>
       <p className="gate__sub">
-        {active ? 'Η συνδρομή σας είναι ενεργή. Δημοσιεύστε την επόμενη εκδήλωσή σας.' : 'Ξεκινήστε την συνδρομή σας για να αρχίσετε να δημοσιεύετε εκδηλώσεις.'}
+        {active === null
+          ? (loadError ? 'Δεν ήταν δυνατός ο έλεγχος της συνδρομής.' : 'Έλεγχος κατάστασης συνδρομής…')
+          : active
+            ? 'Η συνδρομή σας είναι ενεργή. Δημοσιεύστε την επόμενη εκδήλωσή σας.'
+            : 'Ξεκινήστε την συνδρομή σας για να αρχίσετε να δημοσιεύετε εκδηλώσεις.'}
       </p>
 
       <div className="plan">
@@ -73,7 +88,9 @@ export function ProviderDashboard() {
         </ul>
         <div className="plan__foot">
           <p className="plan__price"><strong>9,99€</strong><span>/μήνα</span></p>
-          {active ? (
+          {active === null ? (
+            !loadError && <p className="muted small" role="status">Φορτώνει…</p>
+          ) : active ? (
             <div className="plan__actions">
               <Link to="/provider/new-event" className="btn btn--navy">Νέα Εκδήλωση</Link>
               <button type="button" className="btn btn--outline" disabled={Boolean(busy)} onClick={cancel}>
@@ -97,17 +114,54 @@ export function ProviderDashboard() {
           )}
         </div>
       </div>
-      <Notice kind={result.kind}>{result.text}</Notice>
+      <Notice kind={result.kind || (loadError ? 'error' : '')}>{result.text || loadError}</Notice>
     </div>
   );
+}
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** Client-side preflight check for an uploaded event image file (mirrors backend EventImageRules). */
+export function validateEventImageFile(file) {
+  if (!file) return '';
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    return 'Επιτρέπονται μόνο εικόνες JPEG, PNG ή WebP.';
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return 'Η εικόνα δεν μπορεί να ξεπερνά τα 5 MB.';
+  }
+  return '';
+}
+
+/** Uploads a selected event image file to POST /providers/:providerid/event-images and returns its URL. */
+export async function uploadProviderEventImage(providerId, file) {
+  const formData = new FormData();
+  formData.append('image', file);
+  const uploaded = await api(`/providers/${providerId}/event-images`, { method: 'POST', body: formData });
+  return uploaded.url;
 }
 
 /**
  * The EventInput fields, shared by the new-event form and the edit form (inside a .form-card grid).
  * Limits mirror the backend (EventRules in config/constants.js). Prices accept cents (e.g. 9.99).
  */
-export function EventFields({ idPrefix, form, update, minDate }) {
+export function EventFields({ idPrefix, form, update, minDate, imageFile, onImageFileChange, onClearImage, fileInputKey }) {
   const id = (name) => `${idPrefix}-${name}`;
+  const [objectUrl, setObjectUrl] = useState('');
+
+  useEffect(() => {
+    if (!imageFile) {
+      setObjectUrl('');
+      return undefined;
+    }
+    const nextUrl = URL.createObjectURL(imageFile);
+    setObjectUrl(nextUrl);
+    return () => URL.revokeObjectURL(nextUrl);
+  }, [imageFile]);
+
+  const previewSrc = objectUrl || eventImageUrl(form.imgEvent);
+
   return (
     <>
       <label className="field form-card__full">
@@ -150,10 +204,38 @@ export function EventFields({ idPrefix, form, update, minDate }) {
         <span className="field__label">Θέσεις *</span>
         <input id={id('capacity')} type="number" required min="1" step="1" value={form.capacity} onChange={update('capacity')} />
       </label>
-      <label className="field form-card__full">
-        <span className="field__label">Εικόνα (σύνδεσμος https:// ή /images/events/...) *</span>
-        <input id={id('image')} type="text" required pattern="(https://.*|/images/events/[A-Za-z0-9._\-]+)" value={form.imgEvent} onChange={update('imgEvent')} placeholder="https://… ή /images/events/101.jpg" />
-      </label>
+      <div className="field form-card__full">
+        <label className="field__label" htmlFor={id('image-file')}>Εικόνα εκδήλωσης (προαιρετική · JPEG, PNG ή WebP έως 5 MB)</label>
+        <div className="image-upload">
+          <input
+            key={fileInputKey}
+            id={id('image-file')}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={onImageFileChange}
+          />
+          {previewSrc && (
+            <div className="image-upload__preview">
+              <img src={previewSrc} alt="Προεπισκόπηση εικόνας εκδήλωσης" className="image-upload__img" />
+              <div className="image-upload__meta">
+                {imageFile && <span className="muted small">{imageFile.name}</span>}
+                <button type="button" className="btn btn--outline btn--small" onClick={onClearImage}>
+                  Αφαίρεση εικόνας
+                </button>
+              </div>
+            </div>
+          )}
+          <span className="image-upload__or muted small">ή επικόλλησε σύνδεσμο εικόνας</span>
+          <input
+            id={id('image')}
+            type="text"
+            pattern="(https://.*|/images/events/[A-Za-z0-9._\-]+)"
+            value={form.imgEvent}
+            onChange={update('imgEvent')}
+            placeholder="https://… ή /images/events/101.jpg (προαιρετικό)"
+          />
+        </div>
+      </div>
       <label className="field form-card__full">
         <span className="field__label">Περιγραφή</span>
         <textarea id={id('description')} rows={4} maxLength={2000} value={form.description} onChange={update('description')} placeholder="Περιγράψτε την εκδήλωση σας…" />
@@ -178,21 +260,58 @@ const EMPTY = {
 export function ProviderNewEvent() {
   const { user } = useAuth();
   const [form, setForm] = useState(EMPTY);
+  const [imageFile, setImageFile] = useState(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState({ kind: '', text: '' });
   const [created, setCreated] = useState([]);
   const update = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
+  function handleImageFileChange(e) {
+    const file = e.target.files?.[0] ?? null;
+    const error = validateEventImageFile(file);
+    if (error) {
+      setImageFile(null);
+      setFileInputKey((k) => k + 1);
+      setResult({ kind: 'error', text: error });
+      return;
+    }
+    setResult((prev) => (prev.kind === 'error' ? { kind: '', text: '' } : prev));
+    setImageFile(file);
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    setFileInputKey((k) => k + 1);
+    setForm((prev) => ({ ...prev, imgEvent: '' }));
+  }
+
   async function submit(e) {
     e.preventDefault();
+    const imageError = validateEventImageFile(imageFile);
+    if (imageError) {
+      setResult({ kind: 'error', text: imageError });
+      return;
+    }
+
     setBusy(true);
     setResult({ kind: '', text: '' });
     const body = { ...form, price: Number(form.price), capacity: Number(form.capacity) };
     if (!body.description.trim()) delete body.description;
     try {
+      if (imageFile) {
+        body.imgEvent = await uploadProviderEventImage(user.id, imageFile);
+      } else if (form.imgEvent.trim()) {
+        body.imgEvent = form.imgEvent.trim();
+      } else {
+        delete body.imgEvent;
+      }
+
       const event = await api(`/providers/${user.id}/events`, { method: 'POST', body });
       setCreated((prev) => [event, ...prev]);
       setForm(EMPTY);
+      setImageFile(null);
+      setFileInputKey((k) => k + 1);
       setResult({ kind: 'success', text: `Το «${event.eventTitle}» στάλθηκε για έγκριση. Θα φαίνεται σε όλους μόλις το εγκρίνει διαχειριστής.` });
     } catch (err) {
       setResult({ kind: 'error', text: err.message });
@@ -207,12 +326,32 @@ export function ProviderNewEvent() {
       <p className="lede">Συμπλήρωσε τη φόρμα για να δημοσιεύσεις μια νέα εκδήλωση. Θα εμφανιστεί αφού την εγκρίνει διαχειριστής.</p>
 
       <form className="form-card" onSubmit={submit}>
-        <EventFields idPrefix="ev" form={form} update={update} minDate={todayIso()} />
+        <EventFields
+          idPrefix="ev"
+          form={form}
+          update={update}
+          minDate={todayIso()}
+          imageFile={imageFile}
+          onImageFileChange={handleImageFileChange}
+          onClearImage={clearImage}
+          fileInputKey={fileInputKey}
+        />
         <div className="form-card__full stack">
           <Notice kind={result.kind}>{result.text}</Notice>
           <div className="confirm__row">
             <button type="submit" className="btn btn--navy btn--grow" disabled={busy}>{busy ? 'Στέλνεται…' : 'Δημοσίευση Εκδήλωσης'}</button>
-            <button type="button" className="btn btn--outline" onClick={() => { setForm(EMPTY); setResult({ kind: '', text: '' }); }}>Άκυρο</button>
+            <button
+              type="button"
+              className="btn btn--outline"
+              onClick={() => {
+                setForm(EMPTY);
+                setImageFile(null);
+                setFileInputKey((k) => k + 1);
+                setResult({ kind: '', text: '' });
+              }}
+            >
+              Άκυρο
+            </button>
           </div>
         </div>
       </form>

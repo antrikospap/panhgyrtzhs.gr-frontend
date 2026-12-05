@@ -38,6 +38,10 @@ const MESSAGES = {
   DELETION_ALREADY_REQUESTED: 'Υπάρχει ήδη αίτημα διαγραφής σε εξέλιξη για αυτή την εκδήλωση.',
   DELETION_REQUEST_NOT_NEEDED: 'Η εκδήλωση δεν έχει δημοσιευτεί, οπότε διαγράφεται απευθείας χωρίς αίτημα.',
   INVALID_ORIGIN: 'Το αίτημα απορρίφθηκε για λόγους ασφαλείας. Άνοιξε την εφαρμογή από τη σωστή διεύθυνση.',
+  INVALID_IMAGE: 'Επιτρέπονται μόνο έγκυρες εικόνες JPEG, PNG ή WebP.',
+  PAYLOAD_TOO_LARGE: 'Το αρχείο είναι πολύ μεγάλο (μέγιστο 5 MB).',
+  IMAGE_UPLOAD_UNAVAILABLE: 'Η μεταφόρτωση εικόνων δεν είναι διαθέσιμη αυτή τη στιγμή στον server.',
+  IMAGE_UPLOAD_FAILED: 'Αποτυχία μεταφόρτωσης εικόνας. Δοκίμασε ξανά.',
 };
 
 /** Codes meaning this browser no longer has a usable session: the stored user is cleared. */
@@ -68,13 +72,14 @@ export async function api(path, { method = 'GET', body, query } = {}) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value);
   }
 
+  const isFormData = body instanceof FormData;
   let res;
   try {
     res = await fetch(url, {
       method,
       credentials: 'include',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: body && !isFormData ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
     });
   } catch {
     throw new ApiError(`Δεν υπάρχει σύνδεση με τον server (${API_URL}). Τρέχει το backend;`, 0, 'NETWORK');

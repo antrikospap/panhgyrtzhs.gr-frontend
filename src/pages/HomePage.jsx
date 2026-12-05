@@ -4,14 +4,20 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import EventCard from '../components/EventCard.jsx';
 import SearchBar from '../components/SearchBar.jsx';
+import atmosphere1 from '../assets/atmosphere_1.jpg';
+import atmosphere2 from '../assets/atmosphere_2.jpg';
+import atmosphere3 from '../assets/atmosphere_3.png';
+import atmosphere4 from '../assets/atmosphere_4.jpg';
+import atmosphere5 from '../assets/atmosphere_5.jpg';
+import atmosphere6 from '../assets/atmosphere_6.jpg';
 
 const ATMOSPHERE_PHOTOS = [
-  { src: '/atmosphere_1.png', alt: 'Ελληνικό λιμάνι και παραθαλάσσια βραδιά στο ηλιοβασίλεμα', slot: 'tall' },
-  { src: '/atmosphere_2.png', alt: 'Κόσμος που γιορτάζει σε νυχτερινό πανηγύρι', slot: 'top-left' },
-  { src: '/atmosphere_3.png', alt: 'Χορός σε κύκλο γύρω από φωτιά', slot: 'top-mid' },
-  { src: '/atmosphere_5.png', alt: 'Τραπέζια και παρέες κάτω από λαμπιόνια', slot: 'wide' },
-  { src: '/atmosphere_4.png', alt: 'Πανηγύρι σε πετρόχτιστη πλατεία χωριού', slot: 'right-top' },
-  { src: '/atmosphere_6.png', alt: 'Χρυσαφένιο ηλιοβασίλεμα στη θάλασσα', slot: 'right-bottom' },
+  { src: atmosphere1, alt: 'Ελληνικό λιμάνι και παραθαλάσσια βραδιά στο ηλιοβασίλεμα', slot: 'tall' },
+  { src: atmosphere2, alt: 'Κόσμος που γιορτάζει σε νυχτερινό πανηγύρι', slot: 'top-left' },
+  { src: atmosphere3, alt: 'Χορός σε κύκλο γύρω από φωτιά', slot: 'top-mid' },
+  { src: atmosphere5, alt: 'Τραπέζια και παρέες κάτω από λαμπιόνια', slot: 'wide' },
+  { src: atmosphere4, alt: 'Πανηγύρι σε πετρόχτιστη πλατεία χωριού', slot: 'right-top' },
+  { src: atmosphere6, alt: 'Χρυσαφένιο ηλιοβασίλεμα στη θάλασσα', slot: 'right-bottom' },
 ];
 
 export default function HomePage() {
@@ -48,7 +54,7 @@ export default function HomePage() {
             <div className="atmosphere__grid">
               {ATMOSPHERE_PHOTOS.map((photo) => (
                 <figure key={photo.src} className={`atmosphere__tile atmosphere__tile--${photo.slot}`}>
-                  <img src={photo.src} alt={photo.alt} loading="lazy" />
+                  <img src={photo.src} alt={photo.alt} decoding="async" />
                 </figure>
               ))}
             </div>
