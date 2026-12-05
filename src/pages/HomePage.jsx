@@ -1,11 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import EventCard from '../components/EventCard.jsx';
-import NightScene from '../components/NightScene.jsx';
 import SearchBar from '../components/SearchBar.jsx';
+import atmosphere1 from '../assets/atmosphere_1.jpg';
+import atmosphere2 from '../assets/atmosphere_2.jpg';
+import atmosphere3 from '../assets/atmosphere_3.png';
+import atmosphere4 from '../assets/atmosphere_4.jpg';
+import atmosphere5 from '../assets/atmosphere_5.jpg';
+import atmosphere6 from '../assets/atmosphere_6.jpg';
+
+const ATMOSPHERE_PHOTOS = [
+  { src: atmosphere1, alt: 'Ελληνικό λιμάνι και παραθαλάσσια βραδιά στο ηλιοβασίλεμα', slot: 'tall' },
+  { src: atmosphere2, alt: 'Κόσμος που γιορτάζει σε νυχτερινό πανηγύρι', slot: 'top-left' },
+  { src: atmosphere3, alt: 'Χορός σε κύκλο γύρω από φωτιά', slot: 'top-mid' },
+  { src: atmosphere5, alt: 'Τραπέζια και παρέες κάτω από λαμπιόνια', slot: 'wide' },
+  { src: atmosphere4, alt: 'Πανηγύρι σε πετρόχτιστη πλατεία χωριού', slot: 'right-top' },
+  { src: atmosphere6, alt: 'Χρυσαφένιο ηλιοβασίλεμα στη θάλασσα', slot: 'right-bottom' },
+];
 
 export default function HomePage() {
+  const { user } = useAuth();
   const [recommended, setRecommended] = useState(null);
   const [best, setBest] = useState([]);
 
@@ -17,7 +33,6 @@ export default function HomePage() {
   return (
     <>
       <section className="hero">
-        <NightScene />
         <div className="hero__content">
           <h1 className="hero__title">
             Ζήσε το <em>Πανηγύρι</em>
@@ -30,6 +45,22 @@ export default function HomePage() {
       </section>
 
       <main className="home">
+        {!user && (
+          <section className="atmosphere" aria-labelledby="atmosphere-title">
+            <p className="atmosphere__kicker">Η ΑΤΜΟΣΦΑΙΡΑ</p>
+            <h2 className="atmosphere__title" id="atmosphere-title">
+              Γλέντι, ποτά, φαΐ με τους φίλους σου. Μάθε τα όλα με ένα κλικ!
+            </h2>
+            <div className="atmosphere__grid">
+              {ATMOSPHERE_PHOTOS.map((photo) => (
+                <figure key={photo.src} className={`atmosphere__tile atmosphere__tile--${photo.slot}`}>
+                  <img src={photo.src} alt={photo.alt} decoding="async" />
+                </figure>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="section" aria-labelledby="recommended-title">
           <h2 className="heading" id="recommended-title">Προτεινόμενες εκδηλώσεις</h2>
           {recommended === null && <p className="muted" role="status">Φορτώνει…</p>}

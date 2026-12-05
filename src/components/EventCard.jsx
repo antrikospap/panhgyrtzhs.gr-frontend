@@ -1,6 +1,20 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { eventImageUrl } from '../api.js';
 import Icon from './Icon.jsx';
-import { CATEGORIES, EVENT_STATUS, countdown, longDate, price } from '../format.js';
+import { CATEGORIES, EVENT_STATUS, countdown, isEventStarted, longDate, price } from '../format.js';
+
+/** Renders an event's photo with a gradient scrim; hides cleanly on error to reveal the category gradient. */
+export function EventBannerImage({ src, alt, className }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    <>
+      <img src={src} alt={alt} className={className} loading="lazy" onError={() => setFailed(true)} />
+      <span className={`${className}__scrim`} aria-hidden="true" />
+    </>
+  );
+}
 
 /** The strip of flags on a card header; the pattern is the same on every card, only the color changes. */
 export function FlagStrip() {
@@ -18,17 +32,22 @@ export function FlagStrip() {
 
 export default function EventCard({ event, badge, footer, to }) {
   const seatsLeft = Math.max(event.capacity - event.ticketsSold, 0);
+  const imgSrc = eventImageUrl(event.imgEvent);
+  const started = isEventStarted(event.date, event.time);
   return (
     <article className="card">
       <Link to={to ?? `/events/${event.eventID}`} className="card__link">
         <div className={`card__head cat--${event.category.toLowerCase()}`}>
+          <EventBannerImage key={imgSrc} src={imgSrc} alt={event.eventTitle} className="card__img" />
           <FlagStrip />
           <div className="card__badges">
-            <span className={`pill ${event.price === 0 ? 'pill--orange' : 'pill--light'}`}>{price(event.price)}</span>
+            {!started && (
+              <span className={`pill ${event.price === 0 ? 'pill--orange' : 'pill--light'}`}>{price(event.price)}</span>
+            )}
             <span className="pill pill--dark">{CATEGORIES[event.category] ?? event.category}</span>
             {badge}
           </div>
-          <p className="card__when">{countdown(event.date)}</p>
+          <p className="card__when">{countdown(event.date, event.time)}</p>
         </div>
         <div className="card__body">
           <h3 className="card__title">{event.eventTitle}</h3>

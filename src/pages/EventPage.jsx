@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, eventImageUrl } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
-import { FlagStrip } from '../components/EventCard.jsx';
+import { EventBannerImage, FlagStrip } from '../components/EventCard.jsx';
 import Notice from '../components/Notice.jsx';
 import StarRating from '../components/StarRating.jsx';
-import { CATEGORIES, EVENT_STATUS, PAYMENT_METHODS, isPast, longDate, price } from '../format.js';
+import { CATEGORIES, EVENT_STATUS, PAYMENT_METHODS, dateTime, isEventStarted, longDate, price } from '../format.js';
 
 export default function EventPage() {
   const { eventId } = useParams();
@@ -47,9 +47,13 @@ export default function EventPage() {
   const seatsLeft = Math.max(event.capacity - event.ticketsSold, 0);
   const soldShare = event.capacity > 0 ? Math.min(event.ticketsSold / event.capacity, 1) : 1;
 
+  const imgSrc = eventImageUrl(event.imgEvent);
+  const started = isEventStarted(event.date, event.time);
+
   return (
     <article className="event">
       <div className={`event__banner cat--${event.category.toLowerCase()}`}>
+        <EventBannerImage key={imgSrc} src={imgSrc} alt={event.eventTitle} className="event__img" />
         <FlagStrip />
         <button type="button" className="event__back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
           <Icon name="arrowLeft" /> Πίσω στις εκδηλώσεις
@@ -57,7 +61,7 @@ export default function EventPage() {
         <div className="event__tags">
           {event.status !== 'APPROVED' && <span className="pill pill--orange">{EVENT_STATUS[event.status]}</span>}
           <span className="pill pill--dark">{CATEGORIES[event.category]}</span>
-          {event.price === 0 && <span className="pill pill--dark">Δωρεάν</span>}
+          {!started && event.price === 0 && <span className="pill pill--dark">Δωρεάν</span>}
         </div>
       </div>
 
@@ -93,8 +97,17 @@ export default function EventPage() {
 
         <aside className="buy">
           <div className="buy__head">
-            <span>Τιμή εισιτηρίου</span>
-            <strong>{price(event.price)}</strong>
+            {started ? (
+              <>
+                <span>Κατάσταση</span>
+                <strong>Ολοκληρώθηκε</strong>
+              </>
+            ) : (
+              <>
+                <span>Τιμή εισιτηρίου</span>
+                <strong>{price(event.price)}</strong>
+              </>
+            )}
           </div>
           <div className="buy__body">
             <EventActions event={event} user={user} mine={mine} seatsLeft={seatsLeft} onChange={load} />
@@ -110,9 +123,12 @@ export default function EventPage() {
   );
 }
 
+/** Tickets one user may reserve or buy for one event (backend ReservationRules.MAX_TICKETS_PER_USER). */
+const MAX_TICKETS = 10;
+
 const MINE_LABEL = {
   PURCHASED: 'Έχεις ήδη εισιτήρια για αυτή την εκδήλωση.',
-  RESERVED: 'Έχεις ήδη κράτηση. Μπορείς να την πληρώσεις από εδώ.',
+  RESERVED: 'Έχεις ήδη κράτηση. Πλήρωσέ την από εδώ: μια απλήρωτη κράτηση λήγει 48 ώρες μετά (ή όταν ξεκινά η εκδήλωση) και οι θέσεις ελευθερώνονται.',
   INTERESTED: 'Την έχεις στα ενδιαφέροντά σου.',
 };
 
@@ -129,7 +145,7 @@ function EventActions({ event, user, mine, seatsLeft, onChange }) {
 
   const needLogin = () => navigate(`/login?next=${encodeURIComponent(`/events/${event.eventID}`)}`);
   const base = user ? `/users/${user.id}/events/${event.eventID}` : '';
-  const count = Math.max(1, Math.floor(Number(tickets)) || 1);
+  const count = Math.min(MAX_TICKETS, Math.max(1, Math.floor(Number(tickets)) || 1));
   const total = price(event.price * count);
 
   async function run(name, request, success) {
@@ -147,7 +163,19 @@ function EventActions({ event, user, mine, seatsLeft, onChange }) {
     }
   }
 
-  if (user && isPast(event.date)) {
+  const started = isEventStarted(event.date, event.time);
+  const canRate = mine === 'PURCHASED' || (mine === 'INTERESTED' && event.price === 0);
+
+  if (user && started) {
+    if (!canRate) {
+      return (
+        <p className="muted small">
+          {event.price > 0
+            ? 'Αυτή η εκδήλωση έχει ξεκινήσει. Για να βαθμολογήσεις, απαιτείται αγορά εισιτηρίου.'
+            : 'Αυτή η εκδήλωση έχει ξεκινήσει.'}
+        </p>
+      );
+    }
     return (
       <div className="stack">
         <p className="buy__title">Πώς ήταν;</p>
@@ -161,7 +189,7 @@ function EventActions({ event, user, mine, seatsLeft, onChange }) {
       </div>
     );
   }
-  if (!user && isPast(event.date)) return <p className="muted small">Αυτή η εκδήλωση έχει ήδη γίνει.</p>;
+  if (!user && started) return <p className="muted small">Αυτή η εκδήλωση έχει ήδη γίνει.</p>;
 
   const reserved = mine === 'RESERVED';
   const purchased = mine === 'PURCHASED';
@@ -169,16 +197,22 @@ function EventActions({ event, user, mine, seatsLeft, onChange }) {
 
   return (
     <div className="stack">
-      {mine && <p className="buy__note">{MINE_LABEL[mine]}</p>}
+      {mine && (
+        <p className="buy__note">
+          {mine === 'RESERVED' && !paid
+            ? 'Έχεις κρατήσει θέσεις για αυτή τη δωρεάν εκδήλωση. Προστέθηκε και στα ενδιαφέροντά σου ώστε να μπορείς να τη βαθμολογήσεις μετά.'
+            : MINE_LABEL[mine]}
+        </p>
+      )}
 
-      {!purchased && (
+      {!purchased && (paid || !reserved) && (
         <label className="field">
           <span className="field__label">Θέσεις</span>
           <input
             id="tickets"
             type="number"
             min="1"
-            max={Math.max(seatsLeft, 1)}
+            max={Math.max(Math.min(seatsLeft, MAX_TICKETS), 1)}
             value={tickets}
             onChange={(e) => setTickets(e.target.value)}
           />
@@ -232,7 +266,7 @@ function EventActions({ event, user, mine, seatsLeft, onChange }) {
               type="button"
               className="btn btn--orange"
               disabled={Boolean(busy)}
-              onClick={() => run('reserve', () => api(`${base}/reservation`, { method: 'POST', body: { numberOfTickets: count } }), (d) => `Κράτησες ${d.numberOfTickets} ${d.numberOfTickets === 1 ? 'θέση' : 'θέσεις'}.`)}
+              onClick={() => run('reserve', () => api(`${base}/reservation`, { method: 'POST', body: { numberOfTickets: count } }), (d) => (paid ? `Κράτησες ${d.numberOfTickets} ${d.numberOfTickets === 1 ? 'θέση' : 'θέσεις'}. Πλήρωσε έως ${dateTime(d.expiresAt)}, αλλιώς η κράτηση λήγει.` : `Κράτησες ${d.numberOfTickets} ${d.numberOfTickets === 1 ? 'θέση' : 'θέσεις'} για τη δωρεάν εκδήλωση.`))}
             >
               {busy === 'reserve' ? 'Κρατιέται…' : 'Ναι, κράτηση'}
             </button>

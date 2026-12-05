@@ -1,18 +1,9 @@
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { HOME_BY_ROLE, useAuth } from '../auth.jsx';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { HOME_BY_ROLE, useAuth, useLogout } from '../auth.jsx';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import { ROLE_LABELS, initial } from '../format.js';
-
-function useLogout() {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
-  return async () => {
-    // Leave first: on a protected page, clearing the user would bounce to the login form.
-    navigate('/');
-    await logout().catch(() => {});
-  };
-}
 
 function Avatar({ name }) {
   return (
@@ -27,10 +18,30 @@ export function PublicLayout() {
   const { user } = useAuth();
   const logout = useLogout();
   const overHero = useLocation().pathname === '/';
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!overHero) {
+      setScrolled(false);
+      return undefined;
+    }
+    const onScroll = () => {
+      const hero = document.querySelector('.hero');
+      const overWhite = hero ? hero.getBoundingClientRect().bottom <= 180 : window.scrollY > 400;
+      setScrolled(overWhite);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [overHero]);
 
   return (
     <>
-      <header className={`site-header ${overHero ? 'site-header--over' : ''}`}>
+      <header className={`site-header ${overHero ? 'site-header--over' : ''} ${scrolled ? 'site-header--scrolled' : ''}`}>
         <div className="site-header__inner">
           <Logo />
           <nav className="site-header__nav" aria-label="Λογαριασμός">
@@ -60,6 +71,7 @@ const USER_LINKS = [
   { to: '/', label: 'Αρχική', icon: 'home', end: true },
   { to: '/my-events', label: 'Οι εκδηλώσεις μου', icon: 'heart', end: true },
   { to: '/my-events/past', label: 'Παλιές Εκδηλώσεις', icon: 'calendar' },
+  { to: '/account', label: 'Ο λογαριασμός μου', icon: 'user' },
 ];
 
 /** Signed-in user area: header plus a side navigation (tabs on a phone). */
@@ -112,7 +124,9 @@ export function UserLayout() {
 
 const PROVIDER_LINKS = [
   { to: '/provider', label: 'Dashboard', icon: 'grid', end: true },
+  { to: '/provider/events', label: 'Οι εκδηλώσεις μου', icon: 'calendar' },
   { to: '/provider/new-event', label: 'Νέα Εκδήλωση', icon: 'plus' },
+  { to: '/provider/account', label: 'Λογαριασμός', icon: 'user' },
 ];
 
 /** Provider portal: navy bar with the portal navigation. */
@@ -154,6 +168,7 @@ const ADMIN_LINKS = [
   { to: '/admin', label: 'Αιτήσεις Διοργανωτών', icon: 'file', end: true },
   { to: '/admin/events', label: 'Διαχείριση Εκδηλώσεων', icon: 'calendar' },
   { to: '/admin/users', label: 'Χρήστες & Διοργανωτές', icon: 'users' },
+  { to: '/admin/account', label: 'Ο λογαριασμός μου', icon: 'lock' },
 ];
 
 /** Admin portal: dark dashboard with a side navigation. */
