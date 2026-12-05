@@ -3,3 +3,7 @@ dist/
 .env
 .env.local
 .impeccable/
+cypress.env.json
+cypress/screenshots/
+cypress/videos/
+cypress/downloads/

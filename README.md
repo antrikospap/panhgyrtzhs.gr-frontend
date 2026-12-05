@@ -19,6 +19,66 @@ Open http://localhost:5173. To point at another backend, copy `.env.example` to 
 
 Test accounts for every role (user, provider, admin) and their passwords are in the backend's `data/users.js`.
 
+## E2E tests (Cypress)
+
+### Setup (once)
+
+```bash
+npm install
+```
+
+Copy `cypress.env.example.json` to `cypress.env.json` and fill in the passwords of the test accounts, taken from
+the backend's `data/users.js`: `userPassword` (`eleni_p`), `providerPassword` (`panigyri_patras`),
+`adminPassword` (`admin_maria`). The file is gitignored: never commit passwords.
+
+### Run
+
+Start the backend and the frontend (`npm run dev` in each), then in a third terminal:
+
+```bash
+npm run test:e2e        # all tests, headless
+npm run cypress:open    # with a window: choose E2E Testing, a browser and a test file
+```
+
+To run against the deployed apps instead (PowerShell; no local servers needed):
+
+```powershell
+$env:CYPRESS_BASE_URL = "https://panhgyrtzhs-gr-frontend.onrender.com"
+$env:API_URL = "https://panhgyrtzhs-gr-backend.onrender.com"
+npm run test:e2e
+Remove-Item Env:CYPRESS_BASE_URL, Env:API_URL
+```
+
+The free Render backend sleeps when idle, so open it once in the browser and wait for an answer before running.
+
+### Writing a flow
+
+Each user flow has its own file in `cypress/e2e/` (`smoke.cy.js` shows the basics). Shared commands
+(`cypress/support/commands.js`):
+
+| Command | What it does |
+|---|---|
+| `cy.loginAs('user' \| 'provider' \| 'admin')` | Logs in through the login page |
+| `cy.logout()` | Logs out and waits for the home page |
+| `cy.createEvent(overrides)` | Creates an approved future event with a unique title through the API and yields it |
+
+```js
+describe('Event page', () => {
+  it('shows a new event to a logged-in user', () => {
+    cy.createEvent({ price: 15 }).then((event) => {
+      cy.loginAs('user');
+      cy.visit(`/events/${event.eventID}`);
+      cy.contains('h1', event.eventTitle).should('be.visible');
+    });
+  });
+});
+```
+
+- Do not rely on the mock events: create your own data. The deployed backend is shared and keeps data in memory,
+  so every test must pass however many times it runs.
+- Find elements by their text or label, not by CSS class, and avoid fixed waits like `cy.wait(5000)`.
+- Test wrong passwords only with a username that does not exist: 5 failed logins lock an account for 15 minutes.
+
 ## Screens
 
 | Screen | Path | Who | Backend endpoints |
