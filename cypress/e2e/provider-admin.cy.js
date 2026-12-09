@@ -15,16 +15,14 @@ describe('Provider and Admin event approval flow', () => {
     cy.loginAs('provider');
     cy.contains('button, a', 'Νέα Εκδήλωση').first().click();
 
-    // Συμπλήρωσε τα πεδία ανάλογα με τα labels/placeholders/inputs της φόρμας σου
-    cy.contains('label', /Τίτλος Εκδήλωσης/i).parent().find('input').clear().type(uniqueTitle);
-    cy.contains('label', /Ημερομηνία/i).parent().find('input').clear().type(eventDate);
-    cy.contains('label', /Τοποθεσία/i).parent().find('input').clear().type('Πλατεία Αριστοτέλους');
-    // Αν το "Περιοχή" είναι <select>, άλλαξε σε .select('Θεσσαλονίκη')
-    cy.contains('label', /Περιοχή/i).parent().find('input').clear().type('Θεσσαλονίκη');
-    // Αν το "Κατηγορία" είναι <select>, χρησιμοποίησε .select(...)
-    cy.contains('label', /Κατηγορία/i).parent().find('select').select(1);
-    cy.contains('label', /Τιμή/i).parent().find('input').clear().type('10');
-    cy.contains('label', /Θέσεις/i).parent().find('input').clear().type('250');
+    // Βεβαιώσου ότι το eventDate είναι σε μορφή YYYY-MM-DD (π.χ. 2026-12-25)
+    cy.fillFieldByLabel(/Τίτλος Εκδήλωσης/i, uniqueTitle);
+    cy.fillFieldByLabel(/Ημερομηνία/i, eventDate);
+    cy.fillFieldByLabel(/Τοποθεσία/i, 'Πλατεία Αριστοτέλους');
+    cy.fillFieldByLabel(/Περιοχή/i, 'Θεσσαλονίκη');
+    cy.selectFieldByLabel(/Κατηγορία/i, 1);
+    cy.fillFieldByLabel(/Τιμή/i, '10');
+    cy.fillFieldByLabel(/Θέσεις/i, '250');
 
     cy.contains('button', 'Δημοσίευση Εκδήλωσης').click();
     cy.contains(new RegExp(`${uniqueTitle}.*στάλθηκε για έγκριση`)).should('be.visible');
@@ -43,6 +41,7 @@ describe('Provider and Admin event approval flow', () => {
       });
 
     cy.contains(new RegExp(`${uniqueTitle}.*εγκρίθηκε`)).should('be.visible');
-    cy.contains(uniqueTitle).should('not.exist');
+    cy.contains('h3, h4, article', uniqueTitle).should('not.exist');
+    
   });
 });
