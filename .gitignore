@@ -4,6 +4,7 @@ dist/
 .env.local
 .impeccable/
 cypress.env.json
+cypress/fixtures/mock-session-cookies.local.json
 cypress/screenshots/
 cypress/videos/
 cypress/downloads/
