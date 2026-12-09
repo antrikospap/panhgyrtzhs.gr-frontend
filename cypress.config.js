@@ -1,7 +1,6 @@
 import { defineConfig } from 'cypress';
-import { createEvent } from './cypress/tasks/createEvent.js';
 
-// E2E tests (npm run test:e2e). By default they run against the local frontend and backend;
+// E2E tests (npm run test:e2e / test:e2e:all). By default they run against the local frontend and backend;
 // CI points them elsewhere with environment variables, without changing any code:
 //   CYPRESS_BASE_URL - where the frontend is served
 //   API_URL          - the backend the tests call directly (use the same one the frontend uses)
@@ -12,12 +11,6 @@ export default defineConfig({
     baseUrl: process.env.CYPRESS_BASE_URL || 'http://localhost:5173',
     // The deployed backend can be slower than a local one.
     defaultCommandTimeout: 10000,
-    setupNodeEvents(on, config) {
-      on('task', {
-        createEvent: (event) =>
-          createEvent({ apiUrl: config.expose.apiUrl, adminPassword: config.env.adminPassword, event }),
-      });
-    },
   },
   // Public values the tests read with Cypress.expose('apiUrl').
   expose: {
