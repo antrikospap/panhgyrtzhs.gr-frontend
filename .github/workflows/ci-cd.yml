@@ -1,0 +1,135 @@
+name: CI/CD
+
+# The Cypress E2E tests run on every pull request and every push to main, against the DEPLOYED backend.
+# Deployment to Render happens ONLY from a push to main, and only after the tests pass.
+# Render's Auto-Deploy is turned off, so this workflow is the only way a deploy starts.
+#
+# Repository settings it needs (Settings -> Secrets and variables -> Actions):
+#   variable BACKEND_URL             https://panhgyrtzhs-gr-backend.onrender.com
+#   secret   RENDER_DEPLOY_HOOK      the frontend service's deploy hook URL
+#   secrets  CYPRESS_userPassword, CYPRESS_providerPassword, CYPRESS_adminPassword, CYPRESS_bannedPassword
+# The backend must also trust the origin the tests use: https://localhost:4173 in its TRUSTED_ORIGINS.
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main]
+
+# All runs share one deployed backend with login rate limits: run them one at a time.
+concurrency:
+  group: e2e-deployed-backend
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: E2E tests against the deployed backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the repository settings
+        env:
+          USER_PASSWORD: ${{ secrets.CYPRESS_userPassword }}
+          PROVIDER_PASSWORD: ${{ secrets.CYPRESS_providerPassword }}
+          ADMIN_PASSWORD: ${{ secrets.CYPRESS_adminPassword }}
+          BANNED_PASSWORD: ${{ secrets.CYPRESS_bannedPassword }}
+        run: |
+          missing=""
+          [ -n "$BACKEND_URL" ] || missing="$missing variable:BACKEND_URL"
+          [ -n "$USER_PASSWORD" ] || missing="$missing secret:CYPRESS_userPassword"
+          [ -n "$PROVIDER_PASSWORD" ] || missing="$missing secret:CYPRESS_providerPassword"
+          [ -n "$ADMIN_PASSWORD" ] || missing="$missing secret:CYPRESS_adminPassword"
+          [ -n "$BANNED_PASSWORD" ] || missing="$missing secret:CYPRESS_bannedPassword"
+          if [ -n "$missing" ]; then
+            echo "Missing repository settings:$missing" >&2
+            exit 1
+          fi
+
+      - name: Cache the Cypress binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The free Render backend sleeps when idle and can take a minute or two to wake up.
+      - name: Wake up the deployed backend
+        run: |
+          for i in $(seq 1 18); do
+            if curl --fail --silent --max-time 20 --output /dev/null "$BACKEND_URL/best-events"; then
+              echo "Backend is up."
+              exit 0
+            fi
+            echo "Waiting for the backend ($i/18)..."
+            sleep 10
+          done
+          echo "The backend at $BACKEND_URL did not answer." >&2
+          exit 1
+
+      # The app is configured through an environment variable to call the deployed backend.
+      - name: Build against the deployed backend
+        env:
+          VITE_API_URL: ${{ vars.BACKEND_URL }}
+        run: npm run build
+
+      - name: Serve the build on https://localhost:4173
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$RUNNER_TEMP/preview-key.pem" -out "$RUNNER_TEMP/preview-cert.pem" \
+            -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost"
+          PREVIEW_HTTPS_KEY="$RUNNER_TEMP/preview-key.pem" PREVIEW_HTTPS_CERT="$RUNNER_TEMP/preview-cert.pem" \
+            nohup npx vite preview > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --insecure --fail --silent --output /dev/null https://localhost:4173; then
+              echo "Preview is up."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/preview.log"
+          echo "The preview server did not start." >&2
+          exit 1
+
+      - name: Run the Cypress tests
+        env:
+          CYPRESS_BASE_URL: https://localhost:4173
+          API_URL: ${{ vars.BACKEND_URL }}
+          CYPRESS_userPassword: ${{ secrets.CYPRESS_userPassword }}
+          CYPRESS_providerPassword: ${{ secrets.CYPRESS_providerPassword }}
+          CYPRESS_adminPassword: ${{ secrets.CYPRESS_adminPassword }}
+          CYPRESS_bannedPassword: ${{ secrets.CYPRESS_bannedPassword }}
+        run: npx cypress run --browser chrome
+
+      - name: Upload screenshots of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-screenshots
+          path: cypress/screenshots
+          if-no-files-found: ignore
+
+  deploy:
+    name: Deploy to Render
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Render deploy hook
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK secret is not set" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK"
