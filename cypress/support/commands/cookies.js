@@ -9,28 +9,27 @@ import {
   homeCheckFor,
 } from '../accounts.js';
 
-function readFixtureSession(fixture, username, sessionIndex) {
-  const userEntry = fixture.users?.find((u) => u.username === username);
-  const session = userEntry?.sessions?.[sessionIndex];
-  if (!session) {
+function readEnvSession(mockSessionCookies, username, sessionIndex) {
+  const session = mockSessionCookies?.[username]?.[sessionIndex];
+  if (!session?.token || !session?.signature) {
     throw new Error(
-      `Missing signed cookie for "${username}" (session ${sessionIndex}). Run "node scripts/generate-mock-cookies.js" in panhgyrtzhs.gr-backend.`,
+      `Missing signed cookie for "${username}" (session ${sessionIndex}) in cypress.env.json ("mockSessionCookies"). Run "node scripts/generate-mock-cookies.js" in panhgyrtzhs.gr-backend.`,
     );
   }
-  return { cookieName: fixture.cookieName || SESSION_COOKIE_NAME, session };
+  return { cookieName: SESSION_COOKIE_NAME, session };
 }
 
 /**
  * Verifies pure session-cookie authentication against the backend and opens the user's home page
- * without going through /login, loading the signed cookie from mock-session-cookies.local.json.
+ * without going through /login, loading the signed cookie from cypress.env.json ("mockSessionCookies").
  * @example cy.loginViaCookie('user1', 0) // or cy.loginViaCookie('provider1', 0)
  */
 Cypress.Commands.add('loginViaCookie', (userKey = 'user1', sessionIndex = 0) => {
   const account = findSessionAccount(ACCOUNTS_VALID_LOCAL_SESSIONS, userKey);
   const apiUrl = Cypress.expose('apiUrl');
 
-  cy.fixture('mock-session-cookies.local.json', { log: false }).then((fixture) => {
-    const { cookieName, session } = readFixtureSession(fixture, account.username, sessionIndex);
+  cy.env(['mockSessionCookies']).then(({ mockSessionCookies }) => {
+    const { cookieName, session } = readEnvSession(mockSessionCookies, account.username, sessionIndex);
     const cookieValue = cookieValueFor(session);
 
     cy.request({
@@ -74,8 +73,8 @@ Cypress.Commands.add('loginViaCookie', (userKey = 'user1', sessionIndex = 0) => 
 /**
  * Verifies an invalid <token, signature> cookie pair is rejected (401 UNAUTHORIZED) and clears any
  * stale local session back to /login:
- *   - sessionIndex 0: real token from fixture + forged signature
- *   - sessionIndex 1: tampered token + real signature from fixture
+ *   - sessionIndex 0: real token from cypress.env.json + forged signature
+ *   - sessionIndex 1: tampered token + real signature from cypress.env.json
  *   - sessionIndex 2: completely fake <token, signature> pair
  * @example cy.loginInvalidCookie('user1', 0)
  */
@@ -83,16 +82,16 @@ Cypress.Commands.add('loginInvalidCookie', (userKey = 'user1', sessionIndex = 0)
   const account = findSessionAccount(ACCOUNTS_INVALID_LOCAL_SESSIONS, userKey);
   const apiUrl = Cypress.expose('apiUrl');
 
-  cy.fixture('mock-session-cookies.local.json', { log: false }).then((fixture) => {
+  cy.env(['mockSessionCookies']).then(({ mockSessionCookies }) => {
     let cookieName = SESSION_COOKIE_NAME;
     let invalidSession;
 
     if (sessionIndex === 0) {
-      const loaded = readFixtureSession(fixture, account.username, 0);
+      const loaded = readEnvSession(mockSessionCookies, account.username, 0);
       cookieName = loaded.cookieName;
       invalidSession = { token: loaded.session.token, signature: `${'A'.repeat(43)}=` };
     } else if (sessionIndex === 1) {
-      const loaded = readFixtureSession(fixture, account.username, 0);
+      const loaded = readEnvSession(mockSessionCookies, account.username, 0);
       cookieName = loaded.cookieName;
       const flipped = loaded.session.token[0] === 'X' ? 'Y' : 'X';
       invalidSession = { token: `${flipped}${loaded.session.token.slice(1)}`, signature: loaded.session.signature };

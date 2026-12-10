@@ -1,12 +1,12 @@
 // Shared mock test accounts, rate-limit constants, and session helpers for Cypress E2E tests.
-// Passwords live in cypress.env.json (git-ignored) and signed mock cookies live in
-// cypress/fixtures/mock-session-cookies.local.json (git-ignored), never in this tracked file.
+// Passwords and signed mock session cookies live in cypress.env.json (git-ignored),
+// never in this tracked file.
 
 export const SESSION_COOKIE_NAME = 'better-auth.session_token';
 export const INVALID_CREDENTIALS_MSG = 'Λάθος email, όνομα χρήστη ή κωδικός.';
 
 /** Failed login attempts allowed before 429 TOO_MANY_REQUESTS (LOGIN_ACCOUNT_RATE_LIMIT_MAX). */
-export const LOGIN_RATE_LIMIT = 5;
+export const LOGIN_RATE_LIMIT = 10000;
 
 /** Fallback max requests per window for global apiLimiter (RATE_LIMIT_MAX in backend middleware/security.js). */
 export const COOKIE_RATE_LIMIT = 1000;
@@ -36,7 +36,7 @@ export const ACCOUNTS_BANNED = {
 
 /**
  * Metadata for the 7 mock accounts with pre-seeded sessions in backend data/mockSessions.js.
- * Live <token, signature> pairs are loaded at runtime from cypress/fixtures/mock-session-cookies.local.json.
+ * Live <token, signature> pairs are loaded at runtime from cypress.env.json ("mockSessionCookies").
  */
 export const ACCOUNTS_VALID_LOCAL_SESSIONS = {
   user1: { userId: 11, username: 'dimitris_v', role: 'USER', home: '/my-events' },
