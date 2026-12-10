@@ -45,3 +45,23 @@ Cypress.Commands.add('logout', () => {
  * @example cy.createEvent({ price: 0 }).then((event) => cy.visit(`/events/${event.eventID}`))
  */
 Cypress.Commands.add('createEvent', (overrides = {}) => cy.task('createEvent', overrides, { log: false }));
+
+Cypress.Commands.add('fillFieldByLabel', (labelRegex, value) => {
+  cy.contains('label', labelRegex)
+    .find('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea')
+    .first()
+    .clear()
+    .type(String(value));
+});
+
+Cypress.Commands.add('selectFieldByLabel', (labelRegex, option) => {
+  cy.contains('label', labelRegex).then(($label) => {
+    const forId = $label.attr('for');
+    if (forId) {
+      cy.get(`#${CSS.escape(forId)}`).select(option);
+      return;
+    }
+
+    cy.wrap($label).parent().find('select').first().select(option);
+  });
+});
