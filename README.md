@@ -83,6 +83,39 @@ describe('Event page', () => {
   (its commands are in `cypress/support/authCommands.js`). Rate limits themselves are tested in the backend,
   not here: hitting them would block every other test from the same IP for 15 minutes.
 
+## CI/CD and deployment
+
+`.github/workflows/ci-cd.yml`:
+
+1. On every pull request to `main` or `dev`, and on every push to `main` (job `test`):
+   - install the dependencies and wake up the deployed backend (the free Render service sleeps when idle);
+   - build the app with `VITE_API_URL` set to the **deployed backend** (repository variable `BACKEND_URL`), so the
+     tests check that the two deployed apps work together;
+   - serve the build with `vite preview` on `https://localhost:4173`, using a self-signed certificate created for the
+     run (`vite.config.js` turns on https only when `PREVIEW_HTTPS_KEY` and `PREVIEW_HTTPS_CERT` are set);
+   - run every Cypress test in `cypress/e2e/` in Chrome. Runs never overlap, because they share the deployed backend
+     and its login rate limits.
+2. On a push to `main` only, and only if step 1 passed (job `deploy`): call the Render **deploy hook**.
+
+Render's Auto-Deploy is turned off, so this workflow is the only way a deploy starts.
+
+Repository settings (Settings → Secrets and variables → Actions):
+
+| Name | Kind | Value |
+|---|---|---|
+| `BACKEND_URL` | variable | `https://panhgyrtzhs-gr-backend.onrender.com` |
+| `RENDER_DEPLOY_HOOK` | secret | the frontend service's deploy hook URL |
+| `CYPRESS_userPassword`, `CYPRESS_providerPassword`, `CYPRESS_adminPassword`, `CYPRESS_bannedPassword` | secrets | the same passwords as in `cypress.env.json` |
+
+The deployed backend must trust the origin the tests run on: `https://localhost:4173` is in its `TRUSTED_ORIGINS`
+on Render (the backend accepts only https origins in production, hence the certificate). Known limit: this also lets
+an https page served on port 4173 of someone's own computer call the backend as a trusted frontend; it gives no
+access to other users or their data.
+
+When a run fails, open it in the **Actions** tab: the failing step shows the error, and the screenshots of failed
+tests are attached to the run as `cypress-screenshots`. The Render frontend service sets `CYPRESS_INSTALL_BINARY=0`,
+so its builds do not download Cypress.
+
 ## Screens
 
 | Screen | Path | Who | Backend endpoints |
