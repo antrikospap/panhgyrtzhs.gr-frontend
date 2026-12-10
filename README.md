@@ -29,7 +29,8 @@ npm install
 
 Copy `cypress.env.example.json` to `cypress.env.json` and fill in the passwords of the test accounts, taken from
 the backend's `data/users.js`: `userPassword` (`eleni_p`), `providerPassword` (`panigyri_patras`),
-`adminPassword` (`admin_maria`). The file is gitignored: never commit passwords.
+`adminPassword` (`admin_maria`), `bannedPassword` (`paralia_events`, the banned provider). The file is gitignored:
+never commit passwords.
 
 ### Run
 
@@ -78,6 +79,9 @@ describe('Event page', () => {
   so every test must pass however many times it runs.
 - Find elements by their text or label, not by CSS class, and avoid fixed waits like `cy.wait(5000)`.
 - Test wrong passwords only with a username that does not exist: 5 failed logins lock an account for 15 minutes.
+  Failed logins are also limited to 10 per IP in 15 minutes, so `auth-login.cy.js` makes only 3 per run
+  (its commands are in `cypress/support/authCommands.js`). Rate limits themselves are tested in the backend,
+  not here: hitting them would block every other test from the same IP for 15 minutes.
 
 ## Screens
 
